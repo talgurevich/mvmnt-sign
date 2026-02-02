@@ -27,6 +27,7 @@ import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
 import CakeIcon from '@mui/icons-material/Cake';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import CardMembershipIcon from '@mui/icons-material/CardMembership';
+import EventBusyIcon from '@mui/icons-material/EventBusy';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -124,6 +125,8 @@ const Automations = () => {
         return <FitnessCenterIcon />;
       case 'membership_expiry_notifications':
         return <CardMembershipIcon />;
+      case 'cancelled_session_notifications':
+        return <EventBusyIcon />;
       default:
         return <SmartToyIcon />;
     }
