@@ -192,10 +192,10 @@ class NotificationOrchestrator {
   determineChannels(recipient) {
     const channels = [];
 
-    // Use email if available
-    if (recipient.email) {
-      channels.push('email');
-    }
+    // Email notifications disabled - only using WhatsApp
+    // if (recipient.email) {
+    //   channels.push('email');
+    // }
 
     // Use WhatsApp if phone is available
     if (recipient.phone) {
