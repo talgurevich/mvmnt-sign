@@ -287,7 +287,8 @@ exports.getTotalMembersOverTime = catchAsync(async (req, res) => {
   console.log('Fetching total members over time...');
 
   const users = await arboxService.getUsers();
-  const membersWithStartDate = users.filter(user => user.start && user.membership_type_name);
+  // Match the overview KPI: anyone with a membership_type_name is "active"
+  const activeMembers = users.filter(user => user.membership_type_name);
 
   const monthsBack = parseInt(req.query.months) || 12;
   const months = [];
@@ -306,13 +307,14 @@ exports.getTotalMembersOverTime = catchAsync(async (req, res) => {
     });
   }
 
-  // For each month-end, count members active at that point in time
+  // For each month-end, count members active at that point in time.
+  // Missing start/end are treated as unbounded so counts match the KPI.
   months.forEach(month => {
-    membersWithStartDate.forEach(user => {
-      const startDate = new Date(user.start);
+    activeMembers.forEach(user => {
+      const startDate = user.start ? new Date(user.start) : null;
       const endDate = user.end ? new Date(user.end) : null;
 
-      const startedBy = startDate <= month.monthEnd;
+      const startedBy = !startDate || startDate <= month.monthEnd;
       const stillActive = !endDate || endDate >= month.monthEnd;
 
       if (startedBy && stillActive) {
