@@ -41,6 +41,7 @@ const Analytics = () => {
   const [timelineData, setTimelineData] = useState(null);
   const [churnData, setChurnData] = useState(null);
   const [leadsData, setLeadsData] = useState(null);
+  const [totalMembersData, setTotalMembersData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -51,8 +52,8 @@ const Analytics = () => {
         setError(null);
         const token = await getAccessToken();
 
-        // Fetch overview, timeline, churn, and leads data in parallel
-        const [overviewResponse, timelineResponse, churnResponse, leadsResponse] = await Promise.all([
+        // Fetch overview, timeline, churn, leads, and total members data in parallel
+        const [overviewResponse, timelineResponse, churnResponse, leadsResponse, totalMembersResponse] = await Promise.all([
           axios.get(
             `${API_URL}/api/analytics/overview`,
             { headers: { Authorization: `Bearer ${token}` } }
@@ -68,6 +69,10 @@ const Analytics = () => {
           axios.get(
             `${API_URL}/api/analytics/leads-over-time?months=12`,
             { headers: { Authorization: `Bearer ${token}` } }
+          ),
+          axios.get(
+            `${API_URL}/api/analytics/total-members-over-time?months=12`,
+            { headers: { Authorization: `Bearer ${token}` } }
           )
         ]);
 
@@ -75,6 +80,7 @@ const Analytics = () => {
         setTimelineData(timelineResponse.data);
         setChurnData(churnResponse.data);
         setLeadsData(leadsResponse.data);
+        setTotalMembersData(totalMembersResponse.data);
       } catch (error) {
         console.error('Failed to fetch analytics:', error);
         setError('שגיאה בטעינת נתוני הניתוח. נסה שוב מאוחר יותר.');
@@ -328,6 +334,44 @@ const Analytics = () => {
     }
   };
 
+  // Prepare total members over time chart data
+  const totalMembersChartData = totalMembersData ? {
+    labels: totalMembersData.months.map(m => m.label),
+    datasets: [
+      {
+        label: 'סך חברים פעילים',
+        data: totalMembersData.months.map(m => m.totalMembers),
+        borderColor: '#667eea',
+        backgroundColor: 'rgba(102, 126, 234, 0.15)',
+        tension: 0.4,
+        fill: true,
+        pointRadius: 4,
+        pointHoverRadius: 6
+      }
+    ]
+  } : null;
+
+  const totalMembersChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: function(context) {
+            return `סך חברים פעילים: ${context.parsed.y}`;
+          }
+        }
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: { precision: 0 }
+      }
+    }
+  };
+
   if (loading) {
     return (
       <Layout>
@@ -407,6 +451,23 @@ const Analytics = () => {
               </CardContent>
             </Card>
           </Grid>
+
+          {/* Total Active Members Over Time */}
+          {totalMembersChartData && (
+            <Grid item xs={12}>
+              <Paper sx={{ p: 4 }}>
+                <Box display="flex" alignItems="center" mb={3}>
+                  <PeopleIcon sx={{ fontSize: 32, mr: 2, color: '#667eea' }} />
+                  <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                    סך חברים פעילים לאורך זמן
+                  </Typography>
+                </Box>
+                <Box sx={{ height: '400px', position: 'relative' }}>
+                  <Line data={totalMembersChartData} options={totalMembersChartOptions} />
+                </Box>
+              </Paper>
+            </Grid>
+          )}
 
           {/* New Members Over Time Line Chart */}
           {lineChartData && (

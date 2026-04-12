@@ -15,6 +15,9 @@ router.get('/membership-breakdown', analyticsController.getMembershipBreakdown);
 // GET /api/analytics/members-over-time - Get historical member counts
 router.get('/members-over-time', analyticsController.getMembersOverTime);
 
+// GET /api/analytics/total-members-over-time - Get total active members per month
+router.get('/total-members-over-time', analyticsController.getTotalMembersOverTime);
+
 // GET /api/analytics/churn-over-time - Get member churn data
 router.get('/churn-over-time', analyticsController.getChurnOverTime);
 

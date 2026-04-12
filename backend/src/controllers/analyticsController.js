@@ -279,3 +279,56 @@ exports.getChurnOverTime = catchAsync(async (req, res) => {
     totalWithEndDate: membersWithEndDate.length
   });
 });
+
+/**
+ * Get total active members at the end of each month
+ */
+exports.getTotalMembersOverTime = catchAsync(async (req, res) => {
+  console.log('Fetching total members over time...');
+
+  const users = await arboxService.getUsers();
+  const membersWithStartDate = users.filter(user => user.start && user.membership_type_name);
+
+  const monthsBack = parseInt(req.query.months) || 12;
+  const months = [];
+  const now = new Date();
+
+  for (let i = monthsBack - 1; i >= 0; i--) {
+    const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
+
+    months.push({
+      date,
+      monthEnd,
+      label: date.toLocaleString('he-IL', { year: 'numeric', month: 'short' }),
+      total: 0,
+      byCategory: {}
+    });
+  }
+
+  // For each month-end, count members active at that point in time
+  months.forEach(month => {
+    membersWithStartDate.forEach(user => {
+      const startDate = new Date(user.start);
+      const endDate = user.end ? new Date(user.end) : null;
+
+      const startedBy = startDate <= month.monthEnd;
+      const stillActive = !endDate || endDate >= month.monthEnd;
+
+      if (startedBy && stillActive) {
+        month.total++;
+        const category = categorizeMembership(user.membership_type_name);
+        month.byCategory[category] = (month.byCategory[category] || 0) + 1;
+      }
+    });
+  });
+
+  res.json({
+    months: months.map(m => ({
+      label: m.label,
+      date: m.date,
+      totalMembers: m.total,
+      byCategory: m.byCategory
+    }))
+  });
+});
