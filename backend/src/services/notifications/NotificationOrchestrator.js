@@ -11,6 +11,7 @@ const NewLeadDetector = require('./detectors/NewLeadDetector');
 const TrialDetector = require('./detectors/TrialDetector');
 const MembershipExpiryDetector = require('./detectors/MembershipExpiryDetector');
 const NewMembershipDetector = require('./detectors/NewMembershipDetector');
+const CancelledSessionDetector = require('./detectors/CancelledSessionDetector');
 const EmailChannel = require('./channels/EmailChannel');
 const WhatsAppChannel = require('./channels/WhatsAppChannel');
 const GreenApiChannel = require('./channels/GreenApiChannel');
@@ -27,7 +28,8 @@ class NotificationOrchestrator {
       new_lead_notifications: new NewLeadDetector(this.stateManager),
       trial_notifications: new TrialDetector(this.stateManager),
       membership_expiry_notifications: new MembershipExpiryDetector(this.stateManager),
-      new_membership_notifications: new NewMembershipDetector(this.stateManager)
+      new_membership_notifications: new NewMembershipDetector(this.stateManager),
+      cancelled_session_notifications: new CancelledSessionDetector(this.stateManager)
     };
 
     // Register channels
@@ -304,7 +306,8 @@ class NotificationOrchestrator {
       'membership_expiring': '⚠️ מנוי עומד לפוג',
       'new_membership': '🎉 מנוי חדש',
       'document_signed': '✍️ מסמך נחתם',
-      'new_order': '🛍️ הזמנה חדשה'
+      'new_order': '🛍️ הזמנה חדשה',
+      'session_cancelled': '❌ שיעור בוטל'
     };
 
     const channelEmoji = channel === 'whatsapp' ? '📱' : '📧';

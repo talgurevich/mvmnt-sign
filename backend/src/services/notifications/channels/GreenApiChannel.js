@@ -109,7 +109,8 @@ class GreenApiChannel extends BaseChannel {
       'membership_expiring': this.renderMembershipExpiring,
       'new_membership': this.renderNewMembership,
       'document_signed': this.renderDocumentSigned,
-      'new_order': this.renderNewOrder
+      'new_order': this.renderNewOrder,
+      'session_cancelled': this.renderSessionCancelled
     };
 
     const renderer = renderers[notification.type];
@@ -121,143 +122,97 @@ class GreenApiChannel extends BaseChannel {
   }
 
   renderWaitlistSpotAvailable(notification) {
-    const { data, metadata, recipients } = notification;
-    return `✅ התפנה מקום!
+    const { data, recipients } = notification;
+    // Get the first person in line (sorted by entry time)
+    const nextInLine = recipients?.[0] || data.nextInLine || {};
+    const firstName = nextInLine.name?.split(' ')[0] || nextInLine.firstName || '';
+    const className = data.eventName || '';
+    const date = data.sessionDate || '';
+    const time = data.sessionTime || '';
 
-${data.eventName}
-${data.sessionDate} ${data.sessionTime}
-${data.coach ? `מדריך/ה: ${data.coach}` : ''}
+    return `*עדכון משמח - התפנה מקום מרשימת המתנה!*
 
-${data.availableSpots} מקומות פנויים
+היי ${firstName},
+התפנה מקום לאימון ${className} בתאריך ${date} ובשעה ${time}!
 
-רשימת ממתינים:
-${recipients.slice(0, 3).map((r, i) => `${i + 1}. ${r.name} ${r.phone || ''}`).join('\n')}${recipients.length > 3 ? `\n...ועוד ${recipients.length - 3}` : ''}`;
+ניתן לשריין את המקום באפליקציה בדקות הקרובות, במידה ולא יבוצע רישום דרך האפליקציה התור יעבור להבא בתור ברשימה!
+נתראה❣️`;
   }
 
   renderBirthdayToday(notification) {
     const { data } = notification;
-    const birthdayList = data.birthdays.slice(0, 5)
-      .map(b => `• ${b.fullName} (${b.turningAge})`)
-      .join('\n');
+    const firstName = data.firstName || data.person?.firstName || data.fullName?.split(' ')[0] || '';
 
-    return `🎂 יום הולדת היום!
-${data.formattedDate}
+    return `🎂 יום הולדת שמח ${firstName}!
 
-${data.birthdayCount} חוגגים:
-${birthdayList}${data.birthdays.length > 5 ? `\n...ועוד ${data.birthdays.length - 5}` : ''}
+מאחלים לך שנה מלאה בבריאות, אושר והצלחה!
 
-שלחו ברכות! 🎉`;
+המשפחה של MVMNT Factory 💪`;
   }
 
   renderNewLead(notification) {
     const { data } = notification;
+    const lead = data.leads?.[0] || data.lead || {};
+    const firstName = lead.firstName || lead.fullName?.split(' ')[0] || '';
 
-    if (data.leadCount === 1) {
-      const lead = data.leads[0];
-      return `🆕 ליד חדש!
+    return `היי ${firstName}😊
+שמחים שהשארת פרטים במובמנט עכו
+מכון כושר
+אימוני קבוצות
+פילאטיס
 
-שם: ${lead.fullName}
-טלפון: ${lead.phone || 'לא צוין'}
-מקור: ${lead.source}
-
-צרו קשר בהקדם!`;
-    }
-
-    const leadsList = data.leads.slice(0, 5)
-      .map(l => `• ${l.fullName} | ${l.phone || '-'} | ${l.source}`)
-      .join('\n');
-
-    return `🆕 ${data.leadCount} לידים חדשים!
-
-${leadsList}${data.leads.length > 5 ? `\n...ועוד ${data.leads.length - 5}` : ''}
-
-צרו קשר בהקדם!`;
+על מנת שנוכל להתאים לך את התוכנית המשולמת עבורך👈🏻
+*נשמח למענה בהודעה חוזרת:*
+1)האם התאמנת בחצי שנה האחרונה?
+2)מה המטרות שהכי חשובות לך?
+3)שעות המענה הטלפוני הן מ9:00-16:00 מתי יהיה לך נוח שנחייג?
+תודה רבה נתקשר בקרוב🥰`;
   }
 
   renderNewTrial(notification) {
-    const { data } = notification;
-
-    if (data.trialCount === 1) {
-      const trial = data.trials[0];
-      const trialDate = new Date(trial.date).toLocaleDateString('he-IL', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long'
-      });
-
-      return `🏋️ אימון ניסיון חדש!
-
-${trial.fullName}
-${trial.className}
-${trialDate} ${trial.time?.substring(0, 5)}
-טלפון: ${trial.phone || 'לא צוין'}
-
-שלחו הודעת אישור!`;
-    }
-
-    const trialsList = data.trials.slice(0, 5)
-      .map(t => {
-        const date = new Date(t.date).toLocaleDateString('he-IL', { weekday: 'short', day: 'numeric', month: 'short' });
-        return `• ${t.fullName} | ${t.className} | ${date}`;
-      })
-      .join('\n');
-
-    return `🏋️ ${data.trialCount} אימוני ניסיון חדשים!
-
-${trialsList}${data.trials.length > 5 ? `\n...ועוד ${data.trials.length - 5}` : ''}`;
+    // Redirect to trial reminder - new trials now use the same format
+    return this.renderTrialReminder(notification);
   }
 
   renderTrialReminder(notification) {
     const { data } = notification;
+    const firstName = data.firstName || data.trial?.firstName || '';
+    const className = data.className || data.trial?.className || '';
+    const time = data.time || data.trial?.time?.substring(0, 5) || '';
+    const greeting = data.greeting || 'בוקר טוב';
+    const dayText = data.dayText || 'היום';
 
-    const trialsList = data.trials.map(t => {
-      const date = new Date(t.date).toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
-      return `• ${t.fullName}
-  ${t.className}
-  ${date} ${t.time?.substring(0, 5)}
-  טלפון: ${t.phone || '-'}`;
-    }).join('\n\n');
+    return `היי ${firstName} ${greeting} 😊
+רציתי לוודא הגעה ${dayText} לאימון ${className} בשעה ${time}
+ברחוב צפירה 1 - בנייני מקס - עכו.
 
-    return `⏰ תזכורת - אימון ניסיון!
+יש להגיע עם נעלי ספורט מגבת בקבוק מים והמון אנרגיות
+נא להגיע כמה דקות לפני האימון על מנת שלא לפספס את הסבר האימון והדגשים
 
-${data.trialCount === 1 ? 'אימון' : `${data.trialCount} אימונים`} בעוד פחות מ-${data.reminderWindowHours} שעות:
+👈נא לאשר הגעה כאן👉
 
-${trialsList}
-
-שלחו תזכורת למתאמנים!`;
+נתראה ❣️`;
   }
 
   renderMembershipExpiring(notification) {
     const { data } = notification;
+    const member = data.member || data.members?.[0] || {};
+    const firstName = member.firstName || data.firstName || member.fullName?.split(' ')[0] || '';
+    const days = member.daysUntilExpiry ?? data.daysUntilExpiry ?? 0;
 
-    if (data.expiringCount === 1) {
-      const member = data.members[0];
-      const urgency = member.daysUntilExpiry === 0 ? 'היום!' :
-                     member.daysUntilExpiry === 1 ? 'מחר!' :
-                     `בעוד ${member.daysUntilExpiry} ימים`;
-
-      return `⚠️ מנוי עומד לפוג ${urgency}
-
-${member.fullName}
-${member.membershipType}
-תאריך סיום: ${member.formattedEndDate}
-טלפון: ${member.phone || 'לא צוין'}
-
-צרו קשר לחידוש המנוי!`;
+    // Handle special cases for today/tomorrow
+    let daysText;
+    if (days === 0) {
+      daysText = 'היום';
+    } else if (days === 1) {
+      daysText = 'מחר';
+    } else {
+      daysText = `עוד ${days} ימים`;
     }
 
-    const membersList = data.members.slice(0, 5).map(m => {
-      const days = m.daysUntilExpiry === 0 ? 'היום' :
-                   m.daysUntilExpiry === 1 ? 'מחר' :
-                   `${m.daysUntilExpiry} ימים`;
-      return `• ${m.fullName} | ${m.membershipType} | ${days}`;
-    }).join('\n');
-
-    return `⚠️ ${data.expiringCount} מנויים עומדים לפוג!
-
-${membersList}${data.members.length > 5 ? `\n...ועוד ${data.members.length - 5}` : ''}
-
-צרו קשר לחידוש!`;
+    return `היי ${firstName} בוקר טוב ☺️
+${daysText} ייגמר לך המנוי 💪
+לחדש לך אותו?`;
   }
 
   renderNewMembership(notification) {
@@ -314,6 +269,17 @@ ${data.templateName}
 ${itemsList}
 
 סה"כ: ${data.totalAmount}₪`;
+  }
+
+  renderSessionCancelled(notification) {
+    const { data } = notification;
+    const firstName = data.firstName || '';
+    const className = data.className || '';
+    const date = data.formattedDate || data.date || '';
+    const time = data.time || '';
+
+    return `היי ${firstName} לתשומת ליבך❣
+השיעור ${className} בתאריך ${date} בשעה ${time} בוטל🙏🏻`;
   }
 
   renderGeneric(notification) {

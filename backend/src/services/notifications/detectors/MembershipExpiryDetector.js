@@ -174,26 +174,35 @@ class MembershipExpiryDetector extends BaseDetector {
 
       console.log(`[${this.eventType}] Detected ${enrichedUsers.length} expiring membership(s)`);
 
-      notifications.push({
-        type: 'membership_expiring',
-        eventType: this.eventType,
-        entityId: 'expiring_memberships',
-        entityKey: `expiring_${Date.now()}`,
-        recipients: enrichedUsers,
-        data: {
-          expiringCount: enrichedUsers.length,
-          members: enrichedUsers,
-          windowDays: this.expiryWindowDays,
-          detectedAt: new Date().toISOString()
-        },
-        metadata: {
-          detectedAt: new Date().toISOString(),
-          windowDays: this.expiryWindowDays
-        }
-      });
+      // Create one notification per member for personalized messages
+      for (const member of enrichedUsers) {
+        console.log(`[${this.eventType}] Creating notification for ${member.fullName} - expires in ${member.daysUntilExpiry} days`);
 
-      // Update notified list
-      notifiedToday.push(...newExpiringUsers.map(u => u.id));
+        notifications.push({
+          type: 'membership_expiring',
+          eventType: this.eventType,
+          entityId: `expiring_${member.id}`,
+          entityKey: `expiring_${member.id}_${Date.now()}`,
+          recipients: [member],
+          data: {
+            member: member,
+            firstName: member.firstName,
+            fullName: member.fullName,
+            daysUntilExpiry: member.daysUntilExpiry,
+            membershipType: member.membershipType,
+            formattedEndDate: member.formattedEndDate,
+            phone: member.phone,
+            detectedAt: new Date().toISOString()
+          },
+          metadata: {
+            detectedAt: new Date().toISOString(),
+            daysUntilExpiry: member.daysUntilExpiry
+          }
+        });
+
+        // Track as notified
+        notifiedToday.push(member.id);
+      }
     }
 
     // Save state
