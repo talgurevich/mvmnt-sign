@@ -106,6 +106,15 @@ class NotificationOrchestrator {
   async sendNotification(notification) {
     let sentCount = 0;
 
+    // Slack is the primary channel: fire once per detected event,
+    // independent of WhatsApp/email delivery.
+    try {
+      await this.sendSlackNotification(notification);
+      sentCount++;
+    } catch (err) {
+      console.error('[Orchestrator] Slack notification failed:', err.message);
+    }
+
     // Get admin recipients for this event type
     const adminRecipients = await this.getAdminRecipients(notification.eventType);
 
@@ -151,10 +160,6 @@ class NotificationOrchestrator {
 
           if (result.success) {
             sentCount++;
-            // Send Slack notification
-            this.sendSlackNotification(notification, channelName, recipient).catch(err => {
-              console.error('[Orchestrator] Slack notification failed:', err.message);
-            });
           }
 
         } catch (error) {
@@ -199,8 +204,9 @@ class NotificationOrchestrator {
     //   channels.push('email');
     // }
 
-    // Use WhatsApp if phone is available
-    if (recipient.phone) {
+    // WhatsApp is opt-in via WHATSAPP_ENABLED=true. Slack is handled
+    // independently in sendNotification() and remains the primary channel.
+    if (recipient.phone && process.env.WHATSAPP_ENABLED === 'true') {
       channels.push('whatsapp');
     }
 
@@ -292,9 +298,9 @@ class NotificationOrchestrator {
   }
 
   /**
-   * Send Slack notification about sent message
+   * Send Slack notification for a detected event
    */
-  async sendSlackNotification(notification, channel, recipient) {
+  async sendSlackNotification(notification) {
     if (!this.slackWebhookUrl) return;
 
     const typeLabels = {
@@ -310,9 +316,7 @@ class NotificationOrchestrator {
       'session_cancelled': '❌ שיעור בוטל'
     };
 
-    const channelEmoji = channel === 'whatsapp' ? '📱' : '📧';
     const typeLabel = typeLabels[notification.type] || notification.type;
-    const recipientInfo = channel === 'whatsapp' ? recipient.phone : recipient.email;
 
     // Build a summary from notification data
     let summary = '';
@@ -337,13 +341,13 @@ class NotificationOrchestrator {
     }
 
     const slackMessage = {
-      text: `${channelEmoji} ${typeLabel}`,
+      text: typeLabel,
       blocks: [
         {
           type: 'section',
           text: {
             type: 'mrkdwn',
-            text: `${channelEmoji} *${typeLabel}*\n${summary}`
+            text: `*${typeLabel}*\n${summary}`
           }
         },
         {
@@ -351,28 +355,24 @@ class NotificationOrchestrator {
           elements: [
             {
               type: 'mrkdwn',
-              text: `נשלח ל: ${recipientInfo} | ${new Date().toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' })}`
+              text: new Date().toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' })
             }
           ]
         }
       ]
     };
 
-    try {
-      const response = await fetch(this.slackWebhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(slackMessage)
-      });
+    const response = await fetch(this.slackWebhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(slackMessage)
+    });
 
-      if (!response.ok) {
-        throw new Error(`Slack returned ${response.status}`);
-      }
-
-      console.log('[Orchestrator] Slack notification sent');
-    } catch (error) {
-      console.error('[Orchestrator] Slack error:', error.message);
+    if (!response.ok) {
+      throw new Error(`Slack returned ${response.status}`);
     }
+
+    console.log('[Orchestrator] Slack notification sent');
   }
 }
 
